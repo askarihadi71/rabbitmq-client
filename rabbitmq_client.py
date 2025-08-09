@@ -8,7 +8,9 @@ import threading
 import queue
 import uuid
 import aio_pika
-from aio_pika.abc import AbstractIncomingMessage, AbstractChannel, AbstractConnection, AbstractQueue, AbstractExchange
+from aio_pika.abc import (
+    AbstractIncomingMessage, AbstractChannel, AbstractConnection, AbstractQueue, AbstractExchange
+)
 from aio_pika import ExchangeType, DeliveryMode, exceptions
 from aio_pika import Message
 import logging
@@ -254,12 +256,6 @@ class RabbitMQClient:
             await self._channel.set_qos(prefetch_count=self.prefetch_count)
             logger.info(f"Channel created with prefetch_count={self.prefetch_count}, "
                         f"publisher_confirm={self.publisher_confirm}.")
-        # try:
-        #     self._channel = await self._connection.channel()
-        #     if self.publisher_confirm:
-        #         await self._channel.confirm_delivery()
-        #     await self._channel.set_qos(prefetch_count=self.prefetch_count)
-        #     logger.info(f"Channel created with prefetch_count={self.prefetch_count}.")
         except Exception as e:
             logger.error(f"Failed to create channel: {e}")
             self._channel = None # Ensure channel is None if creation fails
@@ -354,10 +350,6 @@ class RabbitMQClient:
             except Exception as e:
                 logger.error(f"Failed to declare exchange '{exchange_to_use}' for publishing: {e}")
                 raise
-
-        # Default properties to persistent delivery
-        # if properties is None:
-        #     properties = aio_pika.MessageProperties(delivery_mode=DeliveryMode.PERSISTENT)
 
         try:
             await self._publisher_exchange.publish(
@@ -480,7 +472,7 @@ class RabbitMQClient:
                 logger.error(f"Failed to declare exchange '{exchange_to_use}' for celery message publishing: {e}")
                 raise
 
-        message = self._build_celery_task_message(task_name, publish_routing_key, args, kwargs)
+        message = self._build_celery_task_message(task_name, args, kwargs)
 
         try:
             await self._celery_publisher_exchange.publish(
@@ -684,11 +676,8 @@ class RabbitMQClient:
                                             ),
                                             routing_key=self.retry_queue_name,
                                         )
-                                    # await message.ack()  # Always ack after redirection
                                 except Exception as retry_err:
                                     logger.critical(f"Failed to requeue or DLQ message: {retry_err}")
-                                    # await message.reject(requeue=False)  # Give up
-                            # await message.nack(requeue=True) # Nack and requeue if processing fails
         except asyncio.CancelledError as e:
             logger.info("Consumer loop cancelled.")
         except exceptions.ChannelClosed as e:
